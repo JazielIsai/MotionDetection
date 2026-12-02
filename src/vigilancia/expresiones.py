@@ -13,8 +13,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-import zona as zona_mod
-from detector import Caja
+from . import zona as zona_mod
+from .detector import Caja
 
 # Mismo orden que las salidas de la red.
 ETIQUETAS = ("enojo", "asco", "miedo", "feliz", "neutral", "triste", "sorpresa")
@@ -104,7 +104,7 @@ def suavizar(anteriores: list[Cara], nuevas: list[Cara], segundos: float) -> lis
     for cara in nuevas:
         x, y, w, h = cara.caja
 
-        def distancia(otra: Cara) -> float:
+        def distancia(otra: Cara, x=x, y=y, w=w, h=h) -> float:
             ox, oy, ow, oh = otra.caja
             return math.hypot(x + w / 2 - ox - ow / 2, y + h / 2 - oy - oh / 2)
 

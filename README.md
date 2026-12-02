@@ -9,6 +9,7 @@ Detecta movimiento, confirma con IA que fue una persona y te avisa por Telegram 
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.9%2B-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![YOLO11](https://img.shields.io/badge/YOLO11-Ultralytics-111F68)](https://docs.ultralytics.com/)
 [![Telegram](https://img.shields.io/badge/Alertas-Telegram-26A5E4?logo=telegram&logoColor=white)](https://core.telegram.org/bots)
+[![CI](https://github.com/JazielIsai/MotionDetection/actions/workflows/ci.yml/badge.svg)](https://github.com/JazielIsai/MotionDetection/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg)](LICENSE)
 
 [Características](#-características) ·
@@ -49,13 +50,14 @@ cd MotionDetection
 
 # Con uv (recomendado)
 uv venv .venv
-uv pip install -p .venv/bin/python -r requirements.txt
+uv pip install -p .venv/bin/python -e .
 
 # …o con pip
 python -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -e .
 
-.venv/bin/python main.py
+source .venv/bin/activate
+vigilancia
 ```
 
 > [!NOTE]
@@ -65,13 +67,16 @@ python -m venv .venv
 ## 🕹️ Uso
 
 ```bash
-python main.py                      # webcam, con YOLO
-python main.py --sin-yolo           # alerta con cualquier movimiento
-python main.py --fuente video.mp4   # analizar un video en lugar de la cámara
-python main.py --fuente 1           # usar otra cámara
-python main.py --no-expresiones     # sin análisis de expresión facial
-python main.py --sin-ventana        # sin mostrar video (modo servidor)
+vigilancia                      # webcam, con YOLO
+vigilancia --sin-yolo           # alerta con cualquier movimiento
+vigilancia --fuente video.mp4   # analizar un video en lugar de la cámara
+vigilancia --fuente 1           # usar otra cámara
+vigilancia --no-expresiones     # sin análisis de expresión facial
+vigilancia --sin-ventana        # sin mostrar video (modo servidor)
 ```
+
+También funciona `python -m vigilancia`. Córrelo desde la carpeta del proyecto:
+ahí se leen `.env` y `zona.json`, y se guardan `capturas/` y los modelos.
 
 ### Atajos de teclado
 
@@ -129,21 +134,26 @@ flowchart LR
 ### Estructura del proyecto
 
 ```
-├── main.py            Orquesta todo: el ciclo de cada frame y el ciclo de vida de un evento
-├── config.py          Todos los parámetros ajustables, con explicación
-├── detector.py        Detección de movimiento (gris → blur → MOG2 → umbral → dilatar → contornos)
-├── zona.py            Selección, guardado y máscara de la zona de interés
-├── grabador.py        Videos y fotos con fecha/hora
-├── notificador.py     Envío a Telegram en un hilo aparte
-├── clasificador.py    YOLO: ¿qué objeto es?
-├── expresiones.py     Expresión facial en pantalla (no dispara alertas)
-├── panel.py           Panel con estado y expresiones sobre el video en vivo
-└── test_expresiones.py
+├── pyproject.toml          Dependencias, comando `vigilancia` y configuración de pytest/ruff
+├── src/vigilancia/
+│   ├── app.py              El ciclo de cada frame: cámara, dibujo y teclado
+│   ├── eventos.py          Ciclo de vida de un evento (empezar, confirmar, terminar), sin cámara
+│   ├── config.py           Todos los parámetros ajustables, con explicación
+│   ├── detector.py         Detección de movimiento (gris → blur → MOG2 → umbral → dilatar → contornos)
+│   ├── clasificador.py     YOLO: ¿qué objeto es?
+│   ├── zona.py             Selección, guardado y máscara de la zona de interés
+│   ├── grabador.py         Videos y fotos con fecha/hora
+│   ├── notificador.py      Envío a Telegram en un hilo aparte
+│   ├── expresiones.py      Expresión facial en pantalla (no dispara alertas)
+│   └── panel.py            Panel con estado y expresiones sobre el video en vivo
+├── tests/                  Pruebas de eventos y expresiones (no necesitan cámara)
+├── scripts/demo_gif.py     Regenera docs/demo.gif
+└── .github/workflows/      CI: ruff + pytest en cada push y pull request
 ```
 
 ## 🎛️ Calibrar
 
-Todo se ajusta en [`config.py`](config.py), donde cada parámetro tiene su explicación.
+Todo se ajusta en [`config.py`](src/vigilancia/config.py), donde cada parámetro tiene su explicación.
 
 | Problema | Solución |
 |----------|----------|
@@ -156,8 +166,12 @@ Todo se ajusta en [`config.py`](config.py), donde cada parámetro tiene su expli
 ## 🧪 Pruebas
 
 ```bash
-.venv/bin/python -m unittest -v
+uv pip install -p .venv/bin/python -e ".[dev]"   # pytest, ruff y Pillow
+.venv/bin/pytest -v
+.venv/bin/ruff check .
 ```
+
+Las mismas verificaciones corren automáticamente en GitHub Actions en cada push y pull request.
 
 ## 🛠️ Tecnologías
 

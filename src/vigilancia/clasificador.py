@@ -7,8 +7,8 @@ el detector barato decide CUÁNDO vale la pena preguntarle a YOLO.
 """
 import numpy as np
 
-import zona as zona_mod
-from detector import Caja
+from . import zona as zona_mod
+from .detector import Caja
 
 # (nombre, confianza, (x1, y1, x2, y2))
 Objeto = tuple[str, float, tuple[int, int, int, int]]

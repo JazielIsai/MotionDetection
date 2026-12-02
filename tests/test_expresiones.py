@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-import expresiones as ex
+from vigilancia import expresiones as ex
 
 
 def cara(x, prob, t):

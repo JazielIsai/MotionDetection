@@ -7,7 +7,7 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-from expresiones import ETIQUETAS, Cara
+from .expresiones import ETIQUETAS, Cara
 
 BLANCO, GRIS, MAGENTA = (255, 255, 255), (150, 150, 150), (255, 0, 255)
 VERDE, ROJO = (0, 255, 0), (0, 0, 255)
@@ -35,7 +35,8 @@ def dibujar(vista: np.ndarray, estado: list[tuple[str, tuple]], caras: list[Cara
     """caras=None significa que el análisis de expresiones está apagado."""
     alto, ancho = vista.shape[:2]
     e = ancho / 1280  # Todo escala con la resolución de la cámara.
-    px = lambda v: max(int(v * e), 1)
+    def px(v):
+        return max(int(v * e), 1)
 
     visibles = (caras or [])[:MAX_PERSONAS]
     filas = len(estado) * 28 + 20
@@ -63,7 +64,7 @@ def dibujar(vista: np.ndarray, estado: list[tuple[str, tuple]], caras: list[Cara
         texto(f"Persona {cara.id} {cara.frase(confianza)}", 34, MAGENTA)
         texto(f"{cara.orientacion} | hace {max(ahora - cara.desde, 0):.0f} s", 24, GRIS, 0.5)
         y += px(6)
-        for nombre, p in zip(ETIQUETAS, cara.probabilidades):
+        for nombre, p in zip(ETIQUETAS, cara.probabilidades, strict=True):
             principal = p == cara.probabilidades.max()
             color = MAGENTA if principal else GRIS
             texto(nombre, 22, BLANCO if principal else GRIS, 0.48)
