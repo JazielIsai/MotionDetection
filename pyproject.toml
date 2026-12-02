@@ -1,0 +1,37 @@
+[project]
+name = "vigilancia"
+version = "0.1.0"
+description = "Cámara de seguridad inteligente con OpenCV: detecta movimiento, confirma personas con YOLO11 y envía alertas por Telegram."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "opencv-python>=4.9",
+    "numpy",
+    "requests>=2.31",
+    "ultralytics>=8.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "pillow"]
+
+[project.scripts]
+vigilancia = "vigilancia.app:main"
+
+[project.urls]
+Repository = "https://github.com/JazielIsai/MotionDetection"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]

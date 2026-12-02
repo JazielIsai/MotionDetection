@@ -14,14 +14,14 @@ import time
 
 import cv2
 
-import config
-import panel
-import zona as zona_mod
-from clasificador import Clasificador
-from detector import DetectorMovimiento
-from expresiones import AnalizadorExpresiones
-from grabador import Grabador
-from notificador import NotificadorTelegram
+from . import config, panel
+from . import zona as zona_mod
+from .clasificador import Clasificador
+from .detector import DetectorMovimiento
+from .eventos import Evento
+from .expresiones import AnalizadorExpresiones
+from .grabador import Grabador
+from .notificador import NotificadorTelegram
 
 VERDE = (0, 255, 0)
 ROJO = (0, 0, 255)
@@ -86,13 +86,10 @@ def main():
     mostrar_mascara = False
     mostrar_panel = True
 
-    # Estado del evento actual
+    evento = Evento(config.SEGUNDOS_SIN_MOVIMIENTO, config.SEGUNDOS_ENTRE_CLASIFICACIONES,
+                    config.BORRAR_VIDEOS_SIN_CONFIRMAR)
     num_frame = 0
-    ultimo_movimiento = 0.0
-    ultima_clasificacion = 0.0
     ultima_expresion = 0.0
-    confirmado = False
-    objetos = []
 
     print("Vigilando... (q para salir)")
     try:
@@ -113,27 +110,17 @@ def main():
             if num_frame <= config.FRAMES_CALENTAMIENTO:
                 cajas = []  # El modelo de fondo todavía está aprendiendo.
             hay_movimiento = bool(cajas)
-            if hay_movimiento:
-                ultimo_movimiento = ahora
 
             # 1. Inicio de evento
-            if hay_movimiento and not grabador.grabando:
+            if evento.registrar_movimiento(ahora, hay_movimiento):
                 grabador.iniciar(frame)
-                confirmado, objetos, ultima_clasificacion = False, [], 0.0
                 print(f"[evento] Movimiento detectado: {grabador.nombre_evento}")
 
             # 2. Confirmar con YOLO (máximo 1 vez por segundo, y solo hasta confirmar)
-            if (grabador.grabando and not confirmado
-                    and ahora - ultima_clasificacion >= config.SEGUNDOS_ENTRE_CLASIFICACIONES):
-                ultima_clasificacion = ahora
-                if clasificador is None:
-                    confirmado = True
-                else:
-                    objetos = clasificador.detectar(frame, zona)
-                    confirmado = bool(objetos)
-
+            if evento.toca_clasificar(ahora):
+                objetos = clasificador.detectar(frame, zona) if clasificador else []
                 # 3. Evidencia + alerta
-                if confirmado:
+                if evento.registrar_clasificacion(objetos, sin_clasificador=clasificador is None):
                     evidencia = frame.copy()
                     dibujar_objetos(evidencia, objetos)
                     for x, y, w, h in cajas:
@@ -148,9 +135,8 @@ def main():
                 grabador.escribir(frame)
 
             # 4. Fin de evento
-            if grabador.grabando and ahora - ultimo_movimiento > config.SEGUNDOS_SIN_MOVIMIENTO:
-                conservar = confirmado or not config.BORRAR_VIDEOS_SIN_CONFIRMAR
-                ruta = grabador.detener(conservar=conservar)
+            if evento.toca_terminar(ahora):
+                ruta = grabador.detener(conservar=evento.terminar())
                 print(f"[evento] Terminó. Video: {ruta}" if ruta
                       else "[evento] Terminó sin confirmar: video descartado.")
 
@@ -164,7 +150,7 @@ def main():
             for x, y, w, h in cajas:
                 cv2.rectangle(vista, (x, y), (x + w, y + h), VERDE, 2)
             if grabador.grabando:
-                dibujar_objetos(vista, objetos)
+                dibujar_objetos(vista, evento.objetos)
                 ancho = vista.shape[1]
                 cv2.circle(vista, (ancho - 80, 20), 8, ROJO, -1)
                 cv2.putText(vista, "REC", (ancho - 65, 27), cv2.FONT_HERSHEY_SIMPLEX, 0.6, ROJO, 2)
@@ -174,8 +160,8 @@ def main():
                     expresiones.analizar(frame, ahora, zona)
                 expresiones.dibujar(vista)
             if mostrar_panel:
-                estado = panel.lineas_estado(grabador.grabando, hay_movimiento, confirmado,
-                                             objetos, clasificador is not None)
+                estado = panel.lineas_estado(grabador.grabando, hay_movimiento, evento.confirmado,
+                                             evento.objetos, clasificador is not None)
                 panel.dibujar(vista, estado, expresiones.caras if expresiones else None,
                               config.CONFIANZA_EXPRESION, ahora)
             cv2.imshow("Vigilancia", vista)
@@ -203,7 +189,7 @@ def main():
     finally:
         # Pase lo que pase (q, Ctrl+C o un error), liberamos todo bien.
         # Un evento sin confirmar también se descarta aquí.
-        grabador.detener(conservar=confirmado or not config.BORRAR_VIDEOS_SIN_CONFIRMAR)
+        grabador.detener(conservar=evento.conservar)
         camara.release()  # <- el "video.relace()" de la versión original ;)
         cv2.destroyAllWindows()
 
