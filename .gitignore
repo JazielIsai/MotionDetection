@@ -11,6 +11,7 @@ zona.json
 *.pt
 modelos/
 
-# Archivos personales del IDE
-.idea/workspace.xml
-.idea/shelf/
+# Archivos del IDE y del sistema
+.idea/
+.vscode/
+.DS_Store
