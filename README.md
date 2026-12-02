@@ -20,12 +20,11 @@ Detecta movimiento, confirma con IA que fue una persona y te avisa por Telegram 
 
 </div>
 
-<!--
-  Demo: graba un GIF corto del programa funcionando, guárdalo en docs/demo.gif
-  y quita este comentario para mostrarlo aquí:
-
-  <p align="center"><img src="docs/demo.gif" alt="Demo de MotionDetection" width="720"></p>
--->
+<p align="center">
+  <img src="docs/demo.gif" alt="Demo: detección de movimiento y confirmación de personas con YOLO11" width="640">
+  <br>
+  <sub>Video de ejemplo <code>vtest.avi</code> de las <a href="https://github.com/opencv/opencv/tree/4.x/samples/data">muestras de OpenCV</a>. Verde: movimiento · Amarillo: persona confirmada por YOLO.</sub>
+</p>
 
 ---
 
