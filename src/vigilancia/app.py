@@ -16,6 +16,7 @@ import cv2
 
 from . import config, panel
 from . import zona as zona_mod
+from .camara import Camara
 from .clasificador import Clasificador
 from .detector import DetectorMovimiento
 from .eventos import Evento
@@ -31,17 +32,14 @@ AMARILLO = (0, 220, 255)
 def parsear_argumentos():
     p = argparse.ArgumentParser(description="Vigilancia con detección de movimiento")
     p.add_argument("--fuente", default=config.CAMARA,
-                   help="Índice de cámara (0, 1...) o ruta a un archivo de video")
+                   help="Índice de cámara (0, 1...), archivo de video o URL "
+                        "(rtsp://..., http://...). Por defecto: CAMARA en .env o 0")
     p.add_argument("--sin-yolo", action="store_true", help="Alertar con cualquier movimiento")
     p.add_argument("--sin-ventana", action="store_true", help="Correr sin mostrar video")
     p.add_argument("--expresiones", action=argparse.BooleanOptionalAction,
                    default=config.USAR_EXPRESIONES,
                    help="Mostrar la expresión facial en pantalla")
-    args = p.parse_args()
-    # "0" desde la terminal llega como texto: lo convertimos a número de cámara.
-    if isinstance(args.fuente, str) and args.fuente.isdigit():
-        args.fuente = int(args.fuente)
-    return args
+    return p.parse_args()
 
 
 def dibujar_objetos(frame, objetos):
@@ -54,14 +52,16 @@ def dibujar_objetos(frame, objetos):
 def main():
     args = parsear_argumentos()
 
-    camara = cv2.VideoCapture(args.fuente)
-    if not camara.isOpened():
-        print(f"No se pudo abrir la fuente {args.fuente!r}. "
-              "En macOS revisa el permiso de cámara para tu terminal/IDE.")
+    camara = Camara(args.fuente, config.FPS_VIDEO, config.SEGUNDOS_REINTENTO_CAMARA)
+    if not camara.abrir():
+        consejo = {"local": "En macOS revisa el permiso de cámara para tu terminal/IDE.",
+                   "red": "Revisa la URL, usuario/contraseña y que estés en la misma red.",
+                   "archivo": "Revisa que la ruta del video exista."}[camara.tipo]
+        print(f"No se pudo abrir la fuente {camara.nombre!r}. {consejo}")
         return
+    print(f"[camara] Fuente: {camara.nombre} ({camara.tipo})")
 
-    fps = camara.get(cv2.CAP_PROP_FPS) or config.FPS_VIDEO
-    es_archivo = isinstance(args.fuente, str)
+    fps = camara.fps
     detector = DetectorMovimiento(config.BLUR, config.SENSIBILIDAD, config.AREA_MINIMA)
     grabador = Grabador(config.CARPETA_CAPTURAS, fps)
     notificador = NotificadorTelegram(config.TELEGRAM_TOKEN, config.TELEGRAM_CHAT_ID,
@@ -91,17 +91,30 @@ def main():
     num_frame = 0
     ultima_expresion = 0.0
 
+    def terminar_evento():
+        ruta = grabador.detener(conservar=evento.terminar())
+        print(f"[evento] Terminó. Video: {ruta}" if ruta
+              else "[evento] Terminó sin confirmar: video descartado.")
+
     print("Vigilando... (q para salir)")
     try:
         while True:
-            ok, frame = camara.read()
-            if not ok:  # Fin del video o cámara desconectada.
-                break
+            ok, frame = camara.leer()
+            if not ok:
+                if camara.terminada:  # Se acabó el archivo de video.
+                    break
+                # Cámara desconectada: se reintenta sola. Mientras tanto cerramos el
+                # evento abierto (con el reloj real) y dejamos que 'q' siga funcionando.
+                if evento.toca_terminar(time.time()):
+                    terminar_evento()
+                if not args.sin_ventana and cv2.waitKey(1) & 0xFF == ord("q"):
+                    break
+                continue
             num_frame += 1
-            # Con cámara usamos el reloj real. Con un archivo usamos el tiempo DEL video,
+            # En vivo usamos el reloj real. Con un archivo usamos el tiempo DEL video,
             # porque se procesa más rápido que tiempo real y los "3 s sin movimiento"
             # nunca pasarían en el reloj.
-            ahora = num_frame / fps if es_archivo else time.time()
+            ahora = time.time() if camara.en_vivo else num_frame / fps
 
             if zona is not None and mascara is None:
                 mascara = zona_mod.crear_mascara(frame.shape, zona)
@@ -136,9 +149,7 @@ def main():
 
             # 4. Fin de evento
             if evento.toca_terminar(ahora):
-                ruta = grabador.detener(conservar=evento.terminar())
-                print(f"[evento] Terminó. Video: {ruta}" if ruta
-                      else "[evento] Terminó sin confirmar: video descartado.")
+                terminar_evento()
 
             if args.sin_ventana:
                 continue
@@ -190,7 +201,7 @@ def main():
         # Pase lo que pase (q, Ctrl+C o un error), liberamos todo bien.
         # Un evento sin confirmar también se descarta aquí.
         grabador.detener(conservar=evento.conservar)
-        camara.release()  # <- el "video.relace()" de la versión original ;)
+        camara.liberar()  # <- el "video.relace()" de la versión original ;)
         cv2.destroyAllWindows()
 
 

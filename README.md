@@ -78,6 +78,31 @@ vigilancia --sin-ventana        # sin mostrar video (modo servidor)
 También funciona `python -m vigilancia`. Córrelo desde la carpeta del proyecto:
 ahí se leen `.env` y `zona.json`, y se guardan `capturas/` y los modelos.
 
+### 📷 Cámaras compatibles
+
+| Cámara | Ejemplo de `--fuente` |
+|---|---|
+| Webcam USB o integrada | `0`, `1`, `2`… |
+| iPhone como cámara (Continuity Camera en macOS) | Aparece como otro índice: `1` |
+| Cámara IP con RTSP (Hikvision, Dahua, Reolink, TP-Link Tapo…) | `"rtsp://usuario:clave@192.168.1.50:554/stream1"` |
+| ESP32-CAM o app *IP Webcam* de Android (MJPEG) | `"http://192.168.1.60:81/stream"` |
+| Archivo de video | `video.mp4` |
+
+Para no escribir la contraseña de la cámara en la terminal, ponla en `.env`:
+
+```env
+CAMARA=rtsp://usuario:clave@192.168.1.50:554/stream1
+```
+
+En las cámaras en vivo:
+- **Reconexión automática:** si se cae la señal (Wi-Fi, reinicio de la cámara), el programa reintenta cada 5 s (`SEGUNDOS_REINTENTO_CAMARA`) en vez de cerrarse.
+- **Sin retraso acumulado:** las cámaras de red se leen en un hilo aparte que conserva solo el cuadro más reciente, aunque YOLO tarde.
+- **RTSP por TCP:** evita imágenes rotas por paquetes perdidos.
+- **Contraseña oculta:** en la terminal se muestra como `usuario:***`.
+
+> [!TIP]
+> La URL exacta del stream depende de la marca. Búscala como "*&lt;marca&gt; RTSP URL*". Muchas cámaras tienen un *substream* de menor resolución (p. ej. `/stream2`), ideal para detección porque consume menos CPU.
+
 ### Atajos de teclado
 
 | Tecla | Acción |
@@ -138,6 +163,7 @@ flowchart LR
 ├── src/vigilancia/
 │   ├── app.py              El ciclo de cada frame: cámara, dibujo y teclado
 │   ├── eventos.py          Ciclo de vida de un evento (empezar, confirmar, terminar), sin cámara
+│   ├── camara.py           Webcam, archivo o cámara IP: reconexión y lectura sin retraso
 │   ├── config.py           Todos los parámetros ajustables, con explicación
 │   ├── detector.py         Detección de movimiento (gris → blur → MOG2 → umbral → dilatar → contornos)
 │   ├── clasificador.py     YOLO: ¿qué objeto es?
@@ -146,7 +172,7 @@ flowchart LR
 │   ├── notificador.py      Envío a Telegram en un hilo aparte
 │   ├── expresiones.py      Expresión facial en pantalla (no dispara alertas)
 │   └── panel.py            Panel con estado y expresiones sobre el video en vivo
-├── tests/                  Pruebas de eventos y expresiones (no necesitan cámara)
+├── tests/                  Pruebas de cámara, eventos y expresiones (no necesitan cámara real)
 ├── scripts/demo_gif.py     Regenera docs/demo.gif
 └── .github/workflows/      CI: ruff + pytest en cada push y pull request
 ```

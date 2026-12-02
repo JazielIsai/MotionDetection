@@ -26,7 +26,11 @@ def _cargar_env(ruta: Path = Path(".env")) -> None:
 _cargar_env()
 
 # --- Cámara ---------------------------------------------------------------
-CAMARA = 0  # 0 = webcam integrada. También acepta la ruta a un video.
+# 0 = webcam integrada (1, 2... otras cámaras). También acepta un archivo de video o la URL
+# de una cámara IP: rtsp://usuario:clave@192.168.1.50:554/stream1  ·  http://192.168.1.60:81/stream
+# Mejor ponla en .env (CAMARA=...) para que la contraseña no quede en el código.
+CAMARA = os.environ.get("CAMARA", "0")
+SEGUNDOS_REINTENTO_CAMARA = 5.0  # Si la cámara se desconecta, cada cuánto se reintenta.
 
 # --- Detección de movimiento ----------------------------------------------
 FRAMES_CALENTAMIENTO = 30  # Frames ignorados al inicio: la cámara ajusta exposición
